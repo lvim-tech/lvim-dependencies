@@ -47,6 +47,8 @@ View outdated packages, update to specific versions, and manage dependencies dir
 
 ## Installation
 
+[lvim-pack](https://github.com/lvim-tech/lvim-pack) reads the plugin's `pack.lua` and installs what it requires by itself; with `vim.pack` or any other manager, list those dependencies yourself.
+
 Requires Neovim >= 0.12, [lvim-utils](https://github.com/lvim-tech/lvim-utils) and [lvim-ui](https://github.com/lvim-tech/lvim-ui).
 
 ### lvim-installer (recommended)
