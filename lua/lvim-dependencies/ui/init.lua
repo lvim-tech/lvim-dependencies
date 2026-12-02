@@ -110,11 +110,10 @@ local function dock_cfg()
     return require("lvim-dependencies.config").dock
 end
 
---- The shared dock manager, pcall-guarded (cross-plugin; absent on an older lvim-utils).
----@return table? dock
+--- The shared dock manager.
+---@return table dock
 local function get_dock()
-    local ok, d = pcall(require, "lvim-utils.dock")
-    return ok and d or nil
+    return require("lvim-utils.dock")
 end
 
 -- ── Info / float (the MAIN dock panel) ────────────────────────────────────────
@@ -201,7 +200,7 @@ local function render(ps, slot, managed)
                 -- User self-dismiss (q / <Esc> / :q): keep the entry on the stack (cyclable), collapse the
                 -- layout — do NOT reveal a neighbour (that is `closed`), do NOT drop it (that is `dropped`).
                 local d = get_dock()
-                if d and ps.alive and ps.key then
+                if ps.alive and ps.key then
                     pcall(d.parked, ps.key) -- park by this entry's STORED (id, layout) KEY
                 end
             end,
@@ -284,7 +283,7 @@ function M.open(content, title, layout)
     ps.content = content
     ps.title = title
     local d = get_dock()
-    if d and dock_cfg().dock_stack then
+    if dock_cfg().dock_stack then
         ps.alive = true
         -- STORE the returned ENTRY KEY (id, layout): SHOW-OR-CREATE → consumer.show → render at ctx.rect
         -- (sets ps.buf/win). Re-opening the same (id, layout) returns the same key and RE-SHOWS the one
@@ -293,7 +292,7 @@ function M.open(content, title, layout)
         return ps.buf, ps.win
     end
     -- Standalone: geometry is STILL central + force (dock.slot), the panel simply does not join the stack.
-    local slot = d and d.slot(layout, dock_cfg().force[layout]) or nil
+    local slot = d.slot(layout, dock_cfg().force[layout])
     return render(ps, slot, false)
 end
 
@@ -307,12 +306,10 @@ function M.close(win)
     end
     if dock_cfg().dock_stack then
         local d = get_dock()
-        if d then
-            for _, ps in pairs(_panels) do
-                if win == ps.win and ps.key then
-                    d.hide(ps.key) -- park via the manager (consumer.hide → close_window, teardown-guarded)
-                    return
-                end
+        for _, ps in pairs(_panels) do
+            if win == ps.win and ps.key then
+                d.hide(ps.key) -- park via the manager (consumer.hide → close_window, teardown-guarded)
+                return
             end
         end
     end

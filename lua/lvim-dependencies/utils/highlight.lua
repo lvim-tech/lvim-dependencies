@@ -170,16 +170,14 @@ end
 ---@param after? string
 function M.push_icon(vt, icon, hl, after)
     after = after or ""
-    local ok, iconlib = pcall(require, "lvim-utils.icons")
-    if ok and iconlib.ui_text then
-        local t, h, img = iconlib.ui_text(icon, hl)
-        if img then
-            vt[#vt + 1] = { t, iconlib.on_bg({ image = true, hl = h }, hl) or h }
-            if after ~= "" then
-                vt[#vt + 1] = { after, hl }
-            end
-            return
+    local iconlib = require("lvim-utils.icons")
+    local t, h, img = iconlib.ui_text(icon, hl)
+    if img then
+        vt[#vt + 1] = { t, iconlib.on_bg({ image = true, hl = h }, hl) or h }
+        if after ~= "" then
+            vt[#vt + 1] = { after, hl }
         end
+        return
     end
     vt[#vt + 1] = { icon .. after, hl }
 end
