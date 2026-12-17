@@ -38,7 +38,7 @@ View outdated packages, update to specific versions, and manage dependencies dir
 
 ## Requirements
 
-- Neovim >= 0.12
+- Neovim >= 0.13
 - [lvim-utils](https://github.com/lvim-tech/lvim-utils) (palette, highlights, dock) and [lvim-ui](https://github.com/lvim-tech/lvim-ui) (pickers, info panel) — both required
 - `curl` (for HTTP requests to package registries)
 - The package managers you actually use (`npm`, `cargo`, `go`, `composer`, `flutter`/`dart`). Without a manager's CLI its `install` / `update` / `delete` commands fail; virtual text, hover and latest-version lookups still work.
@@ -49,7 +49,7 @@ View outdated packages, update to specific versions, and manage dependencies dir
 
 [lvim-pack](https://github.com/lvim-tech/lvim-pack) reads the plugin's `pack.lua` and installs what it requires by itself; with `vim.pack` or any other manager, list those dependencies yourself.
 
-Requires Neovim >= 0.12, [lvim-utils](https://github.com/lvim-tech/lvim-utils) and [lvim-ui](https://github.com/lvim-tech/lvim-ui).
+Requires Neovim >= 0.13, [lvim-utils](https://github.com/lvim-tech/lvim-utils) and [lvim-ui](https://github.com/lvim-tech/lvim-ui).
 
 ### lvim-installer (recommended)
 
