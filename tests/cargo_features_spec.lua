@@ -550,3 +550,31 @@ it("is removed whole", function()
     vim.wait(100)
     vim.cmd("bwipeout! " .. bufnr)
 end)
+
+describe("cargo features: a path dependency reads its own manifest, not crates.io")
+
+it("lists the [features] of the local crate and reports the declared path", function()
+    local path, bufnr = open_manifest("Cargo.toml", {
+        "[workspace.dependencies]",
+        'se-core = { path = "crates/se-core" }',
+    }, "se%-core")
+    local crate = vim.fs.dirname(path) .. "/crates/se-core"
+    vim.fn.mkdir(crate, "p")
+    vim.fn.writefile({
+        "[package]",
+        'name = "se-core"',
+        "[features]",
+        'default = ["json"]',
+        "json = []",
+        '"tls-rustls" = ["dep:rustls"]',
+        "[dependencies]",
+        'rustls = { version = "1", optional = true }',
+    }, crate .. "/Cargo.toml")
+
+    eq("crates/se-core", features.get_current_features("se-core", bufnr).path)
+    eq({ "default", "json", "tls-rustls" }, features.local_features(path, "crates/se-core"))
+    local none, err = features.local_features(path, "crates/missing")
+    eq(nil, none)
+    truthy(err:match("No Cargo.toml"), err)
+    vim.cmd("bwipeout! " .. bufnr)
+end)

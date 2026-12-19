@@ -250,7 +250,7 @@ end
 ---@param package_name string
 ---@param bufnr? integer  the manifest's buffer; a picker may be the current one by then
 ---@param section? string
----@return {features: string[], default_features: boolean, optional: boolean, version: string|nil}
+---@return {features: string[], default_features: boolean, optional: boolean, version: string|nil, path: string|nil, git: string|nil}
 function M.get_current_features(package_name, bufnr, section)
     local result = { features = {}, default_features = true, optional = false, version = nil }
     local path = manifest_path(bufnr)
@@ -274,6 +274,10 @@ function M.get_current_features(package_name, bufnr, section)
             result.optional = entry.value == "true"
         elseif entry.key == "version" then
             result.version = entry.value:match("^[\"'](.*)[\"']$")
+        elseif entry.key == "path" then
+            result.path = entry.value:match("^[\"'](.*)[\"']$")
+        elseif entry.key == "git" then
+            result.git = entry.value:match("^[\"'](.*)[\"']$")
         end
     end
     return result
@@ -282,6 +286,34 @@ end
 -- ============================================================================
 -- Fetch available features from crates.io
 -- ============================================================================
+
+--- The feature names a local crate declares in its own `[features]` table. A `path` dependency is
+--- not on crates.io, so its manifest is the only place its features can be read from.
+---@param manifest string  the Cargo.toml that declares the dependency
+---@param rel string       the dependency's `path`, relative to that manifest's directory
+---@return string[]|nil features
+---@return string|nil err
+function M.local_features(manifest, rel)
+    local dir = vim.fs.normalize(vim.fs.dirname(manifest) .. "/" .. rel)
+    local lines = file_ops.read_lines(dir .. "/Cargo.toml")
+    if not lines then
+        return nil, "No Cargo.toml found in " .. dir
+    end
+    local features, inside = {}, false
+    for _, line in ipairs(lines) do
+        local header = line:match("^%s*%[([^%]]+)%]%s*$")
+        if header then
+            inside = header == "features"
+        elseif inside then
+            local key = line:match('^%s*([%w_%-]+)%s*=') or line:match('^%s*"([^"]+)"%s*=')
+            if key then
+                features[#features + 1] = key
+            end
+        end
+    end
+    table.sort(features)
+    return features
+end
 
 ---@param package_name string
 ---@param callback fun(features: string[], err: string|nil)
@@ -311,7 +343,9 @@ function M.fetch_available_features(package_name, callback)
 
     http.get(url, function(output, err)
         if err then
-            notify_all(nil, err)
+            -- `curl -f` reports an HTTP error as code 22 with nothing on stderr: for a crate lookup that
+            -- is the registry saying it has no such crate.
+            notify_all(nil, err:match("code 22") and (package_name .. " was not found on crates.io") or err)
             return
         end
 
@@ -458,7 +492,25 @@ end
 function M.show_features_ui(package_name, callback, bufnr, section)
     local current = M.get_current_features(package_name, bufnr, section)
 
-    M.fetch_available_features(package_name, function(available_features, err)
+    if current.git and not current.path then
+        notify(package_name .. " comes from git: its features are not looked up", vim.log.levels.INFO)
+        callback(nil, nil, nil)
+        return
+    end
+
+    local fetch = M.fetch_available_features
+    if current.path then
+        local manifest = manifest_path(bufnr)
+        fetch = function(_, done)
+            if not manifest then
+                done(nil, "Cargo.toml not found")
+                return
+            end
+            done(M.local_features(manifest, current.path))
+        end
+    end
+
+    fetch(package_name, function(available_features, err)
         if err then
             notify("Failed to fetch features: " .. err, vim.log.levels.ERROR)
             callback(nil, nil, nil)
