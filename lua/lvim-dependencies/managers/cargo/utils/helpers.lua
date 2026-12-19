@@ -21,8 +21,6 @@ local M = {}
 
 M.DEFAULT_INDENT = "    " -- Cargo uses 4 spaces
 
-local MAX_LOCK_LINES_SEARCH = 100
-
 -- ============================================================================
 -- Helpers
 -- ============================================================================
@@ -40,13 +38,6 @@ end
 function M.get_file_patterns()
     local manifest = M.get_manifest()
     return (manifest and manifest.file_patterns) or { "Cargo.toml" }
-end
-
---- Manifest lock-file names (falls back to { "Cargo.lock" }).
----@return string[]
-function M.get_lock_files()
-    local manifest = M.get_manifest()
-    return (manifest and manifest.lock_files) or { "Cargo.lock" }
 end
 
 --- Dependency section names (falls back to the three cargo defaults).
@@ -124,68 +115,16 @@ function M.urlencode(str)
     return (string.gsub(str, " ", "+"))
 end
 
---- Find version in lock file lines after a package entry
----@param lines string[]
----@param start_idx integer
----@return string|nil
-local function find_version_in_lock_lines(lines, start_idx)
-    for j = start_idx + 1, math.min(#lines, start_idx + MAX_LOCK_LINES_SEARCH) do
-        local l = lines[j]
-        if not l then
-            break
-        end
-        local ver = l:match('^%s*version%s*=%s*"([^"]+)"')
-        if ver and ver ~= "" then
-            debug(string.format("Found version in lock at line %d: %s", j, ver), vim.log.levels.DEBUG)
-            return ver
-        end
-    end
-    return nil
-end
-
---- Read current version from lock files
+--- The version of a crate the project has locked. The lock is read in one place, the installed-data
+--- module, so the picker and the virtual text cannot disagree about it.
 ---@param pkg_name string
 ---@return string|nil
 function M.read_current_from_lock(pkg_name)
-    local path = file_ops.find_cargo_toml_path()
-    if not path then
-        return nil
-    end
-
-    local lock_files = M.get_lock_files()
-    local cargo_dir = vim.fn.fnamemodify(path, ":h")
-
-    for _, lock_file in ipairs(lock_files) do
-        local lock_path = cargo_dir .. "/" .. lock_file
-        local lines = file_ops.read_lines(lock_path)
-        if not lines then
-            goto continue
-        end
-
-        local in_package = false
-        for i, line in ipairs(lines) do
-            if line:match("^%[%[package%]%]") then
-                in_package = true
-            elseif in_package and line:match('^name%s*=%s*"') then
-                local name = line:match('^name%s*=%s*"([^"]+)"')
-                if name == pkg_name then
-                    local ver = find_version_in_lock_lines(lines, i)
-                    if ver then
-                        debug(string.format("Found version for %s: %s", pkg_name, ver), vim.log.levels.INFO)
-                        return ver
-                    end
-                end
-                in_package = false
-            elseif in_package and line:match("^%[%[") then
-                in_package = false
-            end
-        end
-
-        ::continue::
-    end
-
-    debug(string.format("No version found for %s", pkg_name), vim.log.levels.WARN)
-    return nil
+    local version
+    require("lvim-dependencies.managers.cargo.data.installed").get_package_installed(pkg_name, function(_, found)
+        version = found
+    end)
+    return version
 end
 
 --- Find which section a package belongs to in Cargo.toml

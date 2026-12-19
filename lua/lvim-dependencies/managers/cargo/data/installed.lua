@@ -86,7 +86,44 @@ local function read_and_parse_lock(lock_file, opts)
     return data
 end
 
---- Find package version in parsed lock data
+--- The lock's packages indexed once per parse: every version of a name, and the version the
+--- workspace's own members (the entries with no `source`) depend on directly.
+---@type table<table, { versions: table<string, string[]>, direct: table<string, string> }>
+local indexes = setmetatable({}, { __mode = "k" })
+
+---@param data table
+---@return { versions: table<string, string[]>, direct: table<string, string> }
+local function lock_index(data)
+    local index = indexes[data]
+    if index then
+        return index
+    end
+    index = { versions = {}, direct = {} }
+    for _, pkg in ipairs(data.package or {}) do
+        if pkg.name and pkg.version then
+            local list = index.versions[pkg.name] or {}
+            list[#list + 1] = pkg.version
+            index.versions[pkg.name] = list
+        end
+    end
+    for _, pkg in ipairs(data.package or {}) do
+        if not pkg.source then
+            -- A dependency entry carries the version only when the lock holds more than one of that name.
+            for _, dep in ipairs(pkg.dependencies or {}) do
+                local name, version = dep:match("^(%S+) (%S+)")
+                if name and not index.direct[name] then
+                    index.direct[name] = version
+                end
+            end
+        end
+    end
+    indexes[data] = index
+    return index
+end
+
+--- Find package version in parsed lock data. A lock may hold several versions of one crate (one
+--- for the project, others pulled in by its dependencies): the project's own is the one a
+--- workspace member depends on, not whichever the file lists first.
 ---@param data table
 ---@param package_name string
 ---@return string|nil
@@ -94,12 +131,12 @@ local function find_package_in_lock(data, package_name)
     if not data or not data.package then
         return nil
     end
-    for _, pkg in ipairs(data.package) do
-        if pkg.name == package_name and pkg.version then
-            return pkg.version
-        end
+    local index = lock_index(data)
+    local versions = index.versions[package_name]
+    if not versions then
+        return nil
     end
-    return nil
+    return #versions > 1 and index.direct[package_name] or versions[1]
 end
 
 --- Load all lock file data
