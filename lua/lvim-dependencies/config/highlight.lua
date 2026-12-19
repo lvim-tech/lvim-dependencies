@@ -21,7 +21,7 @@ local function build()
         [groups.loading] = { fg = c.terminal_bg, bold = true },
         [groups.separator] = { fg = c.cyan_dark, bold = true },
         [groups.info] = { bg = hl.blend(c.blue, c.bg_dark, 0.2), fg = c.blue, bold = true },
-        [groups.declared] = { bg = hl.blend(c.magenta, c.bg_dark, 0.2), fg = c.magenta, bold = true },
+        [groups.declared] = { bg = hl.blend(c.purple, c.bg_dark, 0.2), fg = c.purple, bold = true },
         [groups.installed] = { bg = hl.blend(c.yellow, c.bg_dark, 0.2), fg = c.yellow, bold = true },
         [groups.up_to_date] = { bg = hl.blend(c.blue_dark, c.bg_dark, 0.2), fg = c.blue_dark, bold = true },
         [groups.outdated] = { bg = hl.blend(c.git.delete, c.bg_dark, 0.2), fg = c.git.delete, bold = true },
